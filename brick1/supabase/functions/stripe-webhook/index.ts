@@ -102,6 +102,64 @@ Deno.serve(async (request: Request) => {
     });
   }
 
+  // Validate the payment against the order BEFORE recording it.
+  // A valid Stripe signature proves the event came from Stripe — it
+  // does not prove the amount, currency, or payment type match what
+  // this order is actually owed. Fetch the order, compute the exact
+  // outstanding amount for its current stage, and refuse anything
+  // that does not match. Failing closed here: an order that cannot
+  // be read is never recorded blindly.
+  const currency = session.currency;
+  const paymentType = session.metadata?.payment_type;
+  if (currency !== "usd") {
+    return new Response(JSON.stringify({ error: "invalid_currency" }), {
+      status: 400, headers: { "Content-Type": "application/json" },
+    });
+  }
+  if (paymentType !== "deposit" && paymentType !== "balance") {
+    return new Response(JSON.stringify({ error: "invalid_payment_type" }), {
+      status: 400, headers: { "Content-Type": "application/json" },
+    });
+  }
+  const { data: order, error: orderError } = await admin
+    .schema("brick1")
+    .from("orders")
+    .select("id,quote_total_cents,deposit_required_cents,paid_cents,state")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (orderError || !order) {
+    return new Response(JSON.stringify({ error: "order_not_found" }), {
+      status: 400, headers: { "Content-Type": "application/json" },
+    });
+  }
+  let expectedCents = 0;
+  if (paymentType === "deposit") {
+    if (order.state !== "DEPOSIT_REQUIRED" || !order.deposit_required_cents) {
+      return new Response(JSON.stringify({ error: "payment_not_due" }), {
+        status: 400, headers: { "Content-Type": "application/json" },
+      });
+    }
+    expectedCents = Number(order.deposit_required_cents);
+  } else {
+    if (order.state !== "BALANCE_REQUIRED" || !order.quote_total_cents) {
+      return new Response(JSON.stringify({ error: "payment_not_due" }), {
+        status: 400, headers: { "Content-Type": "application/json" },
+      });
+    }
+    expectedCents = Number(order.quote_total_cents) - Number(order.paid_cents || 0);
+  }
+  if (!Number.isSafeInteger(expectedCents) || expectedCents <= 0 || amountCents !== expectedCents) {
+    return new Response(JSON.stringify({ error: "payment_amount_mismatch" }), {
+      status: 400, headers: { "Content-Type": "application/json" },
+    });
+  }
+  const metaAmount = session.metadata?.amount_cents;
+  if (metaAmount !== undefined && metaAmount !== null && Number(metaAmount) !== expectedCents) {
+    return new Response(JSON.stringify({ error: "payment_amount_mismatch" }), {
+      status: 400, headers: { "Content-Type": "application/json" },
+    });
+  }
+
   const { error } = await admin.rpc("brick1_record_payment", {
     p_order_id: orderId,
     p_provider: "stripe",
