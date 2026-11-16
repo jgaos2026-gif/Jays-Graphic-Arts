@@ -93,6 +93,17 @@ BEGIN
     RAISE;
   END;
 
+  -- NEGATIVE: a second deposit with a NEW event id must still be
+  -- refused — the stage has advanced past DEPOSIT_REQUIRED, so no
+  -- further deposit is due. (Duplicate-session protection: two
+  -- separately created Checkout Sessions must not both record.)
+  BEGIN
+    PERFORM public.brick1_record_payment(order_id,'SYNTHETIC','deposit-002',3500,true,'PAYMENT_TEST',gen_random_uuid());
+    RAISE EXCEPTION 'NEGATIVE_CONTROL_FAILED: second deposit accepted after stage advanced';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NEGATIVE_CONTROL_FAILED:%' THEN RAISE; END IF;
+  END;
+
   -- Governed production start.
   req := public.brick1_propose_action(order_id,'AVA','START_PRODUCTION','{}'::jsonb,gen_random_uuid());
   req_id := (req->>'request_id')::uuid;
@@ -137,6 +148,16 @@ BEGIN
   IF result->>'request_status' <> 'FAILED' THEN
     RAISE EXCEPTION 'NEGATIVE_CONTROL_FAILED: fulfillment before balance was not FAILED';
   END IF;
+
+  -- NEGATIVE: a payment for the wrong amount must be refused —
+  -- the outstanding balance is 6500, not 6000. Exact-amount
+  -- enforcement: the webhook amount must equal what is owed.
+  BEGIN
+    PERFORM public.brick1_record_payment(order_id,'SYNTHETIC','balance-wrong-amount',6000,true,'PAYMENT_TEST',gen_random_uuid());
+    RAISE EXCEPTION 'NEGATIVE_CONTROL_FAILED: wrong-amount payment accepted';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'NEGATIVE_CONTROL_FAILED:%' THEN RAISE; END IF;
+  END;
 
   -- Synthetic remaining 65% balance.
   result := public.brick1_record_payment(order_id,'SYNTHETIC','balance-001',6500,true,'PAYMENT_TEST',gen_random_uuid());
