@@ -57,7 +57,7 @@ create or replace function brick1.append_evidence(
 ) returns text
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   prev text;
@@ -95,7 +95,7 @@ create or replace function public.brick1_propose_action(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   r brick1.action_requests;
@@ -122,7 +122,7 @@ create or replace function public.brick1_decide_action(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   r brick1.action_requests;
@@ -149,7 +149,7 @@ create or replace function public.brick1_execute_action(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   r brick1.action_requests;
@@ -218,7 +218,7 @@ create or replace function public.brick1_open_exception(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   e brick1.exceptions;
@@ -246,7 +246,7 @@ create or replace function public.brick1_resolve_exception(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   e brick1.exceptions;
@@ -282,7 +282,7 @@ create or replace function public.brick1_set_qa(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare passed boolean;
 begin
@@ -306,7 +306,7 @@ create or replace function public.brick1_set_vera_approval(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 begin
   if p_actor <> 'VERA' then raise exception 'vera_authority_required'; end if;
@@ -321,7 +321,7 @@ create or replace function public.brick1_verify_evidence_chain()
 returns boolean
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   r record;
@@ -342,7 +342,7 @@ create or replace function public.brick1_order_status(p_order_id uuid)
 returns jsonb
 language sql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
   select jsonb_build_object(
     'order_id',o.id,

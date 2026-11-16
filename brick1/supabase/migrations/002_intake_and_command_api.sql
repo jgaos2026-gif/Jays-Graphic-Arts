@@ -13,7 +13,7 @@ create or replace function public.brick1_public_intake_allowed(p_ip_hash text)
 returns boolean
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   bucket timestamptz := date_trunc('hour', now());
@@ -43,7 +43,7 @@ create or replace function public.brick1_create_inquiry(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   c_id uuid;
@@ -71,7 +71,7 @@ create or replace function public.brick1_set_quote(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare o brick1.orders;
 begin
@@ -97,12 +97,35 @@ create or replace function public.brick1_record_payment(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   pay_id uuid;
   o brick1.orders;
+  expected bigint;
 begin
+  -- Lock the order row first so two concurrent webhooks for the same
+  -- order serialize here instead of both recording. Then validate the
+  -- payment stage and the exact outstanding amount BEFORE recording
+  -- anything: a payment is only accepted while the order is waiting
+  -- for that stage, and only for exactly what is still owed.
+  -- A deposit paid twice, a payment after the stage advanced, or an
+  -- amount that does not match the outstanding balance is refused.
+  select * into o from brick1.orders where id=p_order_id for update;
+  if not found then raise exception 'order_not_found'; end if;
+  if o.state = 'DEPOSIT_REQUIRED' then
+    if o.deposit_required_cents is null then raise exception 'payment_not_due'; end if;
+    expected := o.deposit_required_cents;
+  elsif o.state = 'BALANCE_REQUIRED' then
+    if o.quote_total_cents is null then raise exception 'payment_not_due'; end if;
+    expected := o.quote_total_cents - o.paid_cents;
+  else
+    raise exception 'payment_not_due:%', o.state;
+  end if;
+  if expected <= 0 then raise exception 'payment_not_due'; end if;
+  if p_amount_cents <> expected then
+    raise exception 'payment_amount_mismatch: expected %, got %', expected, p_amount_cents;
+  end if;
   pay_id := brick1.record_payment(p_order_id,p_provider,p_provider_event_id,p_amount_cents,p_synthetic,p_actor,p_correlation_id);
   select * into o from brick1.orders where id=p_order_id;
   if o.state='DEPOSIT_REQUIRED' and o.deposit_required_cents is not null and o.paid_cents >= o.deposit_required_cents then
@@ -126,7 +149,7 @@ create or replace function public.brick1_set_qa(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare passed boolean;
 begin
@@ -149,7 +172,7 @@ create or replace function public.brick1_set_vera_approval(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 begin
   if lower(p_actor) like '%ava%' or lower(p_actor) like '%orion%' then raise exception 'self_certification_forbidden'; end if;
@@ -168,7 +191,7 @@ create or replace function public.brick1_advance(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare o brick1.orders;
 begin

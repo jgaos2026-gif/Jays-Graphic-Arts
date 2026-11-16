@@ -107,7 +107,7 @@ create or replace function brick1.append_evidence(
 ) returns text
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   prev text;
@@ -146,7 +146,7 @@ create or replace function brick1.transition_order(
 ) returns brick1.orders
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   o brick1.orders;
@@ -176,7 +176,7 @@ create or replace function brick1.record_payment(
 ) returns uuid
 language plpgsql
 security definer
-set search_path = brick1, public
+set search_path = brick1, public, extensions
 as $$
 declare
   payment_id uuid;
