@@ -111,6 +111,14 @@ Deno.serve(async (request: Request) => {
     headers: {
       Authorization: `Bearer ${stripeSecret}`,
       "Content-Type": "application/x-www-form-urlencoded",
+      // One Checkout Session per (order, payment type). A double-tap or
+      // a retried request returns the SAME session instead of creating
+      // a second one that could be paid separately. Stripe caches an
+      // idempotency key for 24h; after that the same key is treated as
+      // a new request, so an abandoned session can be replaced. The
+      // state check above already refuses a new session once the stage
+      // has advanced, so a paid stage can never mint a second session.
+      "Idempotency-Key": `brick1-checkout-${orderId}-${paymentType}`,
     },
     body: form,
   });
