@@ -62,6 +62,7 @@ BEGIN
   req := public.brick1_propose_action(order_id,'AVA','START_PRODUCTION','{}'::jsonb,gen_random_uuid());
   req_id := (req->>'request_id')::uuid;
   PERFORM public.brick1_decide_action(req_id,'VERA',true,'attempt before deposit to prove gate',gen_random_uuid());
+  RAISE NOTICE 'BRICK1_STAGE: authorized production before deposit';
   result := public.brick1_execute_action(req_id,'AVA',gen_random_uuid());
   IF result->>'request_status' <> 'FAILED' THEN
     RAISE EXCEPTION 'NEGATIVE_CONTROL_FAILED: production before deposit did not remain FAILED';
@@ -74,6 +75,7 @@ BEGIN
   END IF;
 
   -- Synthetic 35% deposit.
+  RAISE NOTICE 'BRICK1_STAGE: first synthetic deposit';
   result := public.brick1_record_payment(order_id,'SYNTHETIC','deposit-001',3500,true,'PAYMENT_TEST',gen_random_uuid());
   IF result->>'state' <> 'DEPOSIT_CONFIRMED' THEN RAISE EXCEPTION 'DEPOSIT_GATE_FAILED:%',result; END IF;
   payment_id := (result->>'payment_id')::uuid;
@@ -98,6 +100,7 @@ BEGIN
   -- further deposit is due. (Duplicate-session protection: two
   -- separately created Checkout Sessions must not both record.)
   BEGIN
+    RAISE NOTICE 'BRICK1_STAGE: expected duplicate-stage deposit rejection';
     PERFORM public.brick1_record_payment(order_id,'SYNTHETIC','deposit-002',3500,true,'PAYMENT_TEST',gen_random_uuid());
     RAISE EXCEPTION 'NEGATIVE_CONTROL_FAILED: second deposit accepted after stage advanced';
   EXCEPTION WHEN OTHERS THEN
@@ -108,6 +111,7 @@ BEGIN
   req := public.brick1_propose_action(order_id,'AVA','START_PRODUCTION','{}'::jsonb,gen_random_uuid());
   req_id := (req->>'request_id')::uuid;
   PERFORM public.brick1_decide_action(req_id,'VERA',true,'deposit satisfied',gen_random_uuid());
+  RAISE NOTICE 'BRICK1_STAGE: production after deposit';
   result := public.brick1_execute_action(req_id,'AVA',gen_random_uuid());
   IF result->>'state' <> 'PRODUCTION' THEN RAISE EXCEPTION 'PRODUCTION_START_FAILED:%',result; END IF;
 
@@ -160,6 +164,7 @@ BEGIN
   END;
 
   -- Synthetic remaining 65% balance.
+  RAISE NOTICE 'BRICK1_STAGE: final balance payment';
   result := public.brick1_record_payment(order_id,'SYNTHETIC','balance-001',6500,true,'PAYMENT_TEST',gen_random_uuid());
   IF result->>'state' <> 'PAID' THEN RAISE EXCEPTION 'BALANCE_GATE_FAILED:%',result; END IF;
 
@@ -167,6 +172,7 @@ BEGIN
   req := public.brick1_propose_action(order_id,'AVA','FULFILL','{}'::jsonb,gen_random_uuid());
   req_id := (req->>'request_id')::uuid;
   PERFORM public.brick1_decide_action(req_id,'VERA',true,'paid plus QA plus VERA gate satisfied',gen_random_uuid());
+  RAISE NOTICE 'BRICK1_STAGE: fulfillment after balance and QA';
   result := public.brick1_execute_action(req_id,'AVA',gen_random_uuid());
   IF result->>'state' <> 'FULFILLED' THEN RAISE EXCEPTION 'FULFILLMENT_FAILED:%',result; END IF;
 
