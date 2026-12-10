@@ -113,6 +113,18 @@ begin
   -- amount that does not match the outstanding balance is refused.
   select * into o from brick1.orders where id=p_order_id for update;
   if not found then raise exception 'order_not_found'; end if;
+
+  -- Detect a replay before the order-stage gate. A webhook replay for an
+  -- already-confirmed deposit must be identified as a duplicate event,
+  -- not masked as a generic "payment_not_due" state error.
+  if exists (
+    select 1 from brick1.payment_events
+    where provider = p_provider
+      and provider_event_id = p_provider_event_id
+  ) then
+    raise unique_violation using message = 'duplicate_payment_event';
+  end if;
+
   if o.state = 'DEPOSIT_REQUIRED' then
     if o.deposit_required_cents is null then raise exception 'payment_not_due'; end if;
     expected := o.deposit_required_cents;
