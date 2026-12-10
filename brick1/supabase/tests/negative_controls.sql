@@ -75,7 +75,7 @@ BEGIN
   END IF;
 
   -- Synthetic 35% deposit.
-  RAISE NOTICE 'BRICK1_STAGE: first synthetic deposit';
+  RAISE NOTICE 'BRICK1_STAGE: first synthetic deposit; state_before=%', (SELECT state FROM brick1.orders WHERE id=order_id);
   result := public.brick1_record_payment(order_id,'SYNTHETIC','deposit-001',3500,true,'PAYMENT_TEST',gen_random_uuid());
   IF result->>'state' <> 'DEPOSIT_CONFIRMED' THEN RAISE EXCEPTION 'DEPOSIT_GATE_FAILED:%',result; END IF;
   payment_id := (result->>'payment_id')::uuid;
