@@ -338,3 +338,8 @@ This repository is licensed under the [MIT License](LICENSE).
 ## Motto
 
 > *Computing remembers where it arrived. Braided Computing remembers how it arrived.*
+
+
+## Run the tests
+
+Run the Python test suite in one step: `./scripts/test.sh` (or `make test`). 276 tests passed on 2026-12-17 (Python 3.12).
