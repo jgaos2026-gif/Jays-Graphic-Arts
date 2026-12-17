@@ -176,3 +176,23 @@ test('DELETE /api/nodes/:id removes trimmed node', async () => {
   assert.equal(status, 200);
   assert.equal(body.id, 'trimmed-node');
 });
+
+// ── Hardening 2026-12-17: only dashboard assets are served ──────────────────
+test('source, data, scripts and node_modules are not served as static files', async () => {
+  for (const p of ['/server.js', '/package.json', '/package-lock.json', '/data/nodes.json',
+                   '/tests/server.test.js', '/node_modules/express/package.json',
+                   '/Start-ProtectionNode.ps1', '/scripts/register-node.js']) {
+    const res = await request('GET', p);
+    const text = (typeof res.body === 'string' ? res.body : JSON.stringify(res.body)).replace(/\s/g, '');
+    assert.ok(!text.includes("require('express')"), `${p} leaked server source`);
+    assert.ok(!text.includes('"lockfileVersion"'), `${p} leaked the lockfile`);
+    assert.ok(!text.includes('"name":"express"'), `${p} leaked node_modules`);
+    assert.ok(!text.includes('.SYNOPSIS'), `${p} leaked a PowerShell script`);
+    assert.ok(!text.includes('"name":"iroonlink3"'), `${p} leaked package.json`);
+  }
+});
+
+test('dashboard stylesheet is still served', async () => {
+  const res = await request('GET', '/styles/main.css');
+  assert.equal(res.status, 200);
+});

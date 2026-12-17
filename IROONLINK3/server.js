@@ -12,7 +12,10 @@ const NODE_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '16kb' }));
-app.use(express.static(__dirname));
+// Serve only the dashboard's own assets. express.static(__dirname)
+// used to serve this whole folder: server.js, package*.json,
+// data/nodes.json, tests/, the .ps1 scripts and node_modules/.
+app.use('/styles', express.static(path.join(__dirname, 'styles'), { index: false }));
 app.use('/api', (_req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
