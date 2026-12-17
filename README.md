@@ -1,8 +1,8 @@
 # Braided Computational Topology
 
-> **The world's first fully Autonomous AI-run graphic arts company -- complete business cycles, zero compromise on compliance.**
+This repository holds the Jay's Graphic Arts static website, the Braided Computational Topology (BCT) research simulator (`braid_simulator/`), and the IROONLINK3 control-room dashboard.
 
-Jays-Graphic-Arts operates every function of a professional graphic design studio through a custom Autonomous AI platform: from lead capture and client communication, through creative production and quality assurance, all the way to invoicing, payment reconciliation, and regulatory reporting -- without human bottlenecks.
+**What the tests in this repository show (2026-12-17, Linux, Python 3.12, Node 22):** `python -m pytest -m "not performance"` → 270 passed; `python -m pytest -m performance` → 6 passed (timings on this sandbox only, not a performance guarantee); `cd IROONLINK3 && npm test` → 15 passed. Those tests exercise the simulator and the IROONLINK3 API. They do not exercise an AI-run business, invoicing, payment reconciliation, regulatory reporting or compliance, so this README makes no claim about those. The Brick 1 PostgreSQL migration tests in CI were not run here (no PostgreSQL in the sandbox).
 
 ---
 

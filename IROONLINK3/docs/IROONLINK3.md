@@ -58,6 +58,18 @@ npm install
 
 ---
 
+## Security notes (2026-12-17)
+
+- The API has **no authentication**: anyone who can reach the port can
+  register, change, or delete nodes (`POST/PATCH/DELETE /api/nodes`).
+  Run it only on a trusted network until an API token is added (that
+  change needs the PowerShell scripts and `scripts/register-node.js`
+  updated together).
+- Only `index.html` and `styles/` are served as static files. Before
+  2026-12-17 the whole folder was served, including `server.js`,
+  `package*.json`, `data/nodes.json`, the `.ps1` scripts and
+  `node_modules/` (regression test in `tests/server.test.js`).
+
 ## API Reference
 
 | Method | Path | Description |
